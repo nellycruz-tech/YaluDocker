@@ -1,0 +1,160 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: yalu-db
+    environment:
+      POSTGRES_DB: yalu_db
+      POSTGRES_USER: yalu_user
+      POSTGRES_PASSWORD: yalu_pass_2026
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - yalu-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yalu_user -d yalu_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./yalu-backend
+    container_name: yalu-backend
+    env_file:
+      - ./yalu-backend/.env
+    environment:
+      - DB_HOST=db
+      - MS_ORDER_TRACKING_URL=http://yalu-ms-order-tracking:8082
+      - MS_ORDER_TRACKING_TIMEOUT=10
+      - DB_NAME=yalu_db
+      - DB_USER=yalu_user
+      - DB_PASSWORD=yalu_pass_2026
+      - DB_PORT=5432
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "
+        until pg_isready -h db -U yalu_user; do sleep 1; done &&
+        python manage.py migrate &&
+        python manage.py run_huey &
+        python manage.py runserver 0.0.0.0:8000
+      "
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - yalu-network
+    volumes:
+      - ./yalu-backend:/app
+      - ./yalu-backend/media:/app/media
+      - ./yalu-backend/firebase_credentials.json:/app/firebase_credentials.json:ro
+
+  nginx:
+    image: nginx:alpine
+    container_name: yalu-nginx
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - ./yalu-backend/staticfiles:/app/staticfiles:ro
+      - ./yalu-backend/media:/app/media:ro
+    depends_on:
+      - backend
+      - ms-order-tracking
+      - ms-billing
+      - ms-inventory
+    networks:
+      - yalu-network
+
+  ms-order-tracking:
+    build:
+      context: ../microservices/ms-order-tracking
+      dockerfile: Dockerfile
+    container_name: yalu-ms-order-tracking
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=yalu_db
+      - DB_USER=yalu_user
+      - DB_PASSWORD=yalu_pass_2026
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - yalu-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/api/orders/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  ms-billing:
+    build:
+      context: ../microservices/ms-billing
+      dockerfile: Dockerfile
+    container_name: yalu-ms-billing
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=yalu_db
+      - DB_USER=yalu_user
+      - DB_PASSWORD=yalu_pass_2026
+      - BILLING_EMPRESA_RUC=20601234567
+      - BILLING_EMPRESA_RAZON_SOCIAL=Librería Bazar Yalú E.I.R.L.
+      - BILLING_EMPRESA_DIRECCION=Jr. Gamarra 123, Trujillo, La Libertad
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - yalu-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/api/billing/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  ms-inventory:
+    build:
+      context: ../microservices/ms-inventory
+      dockerfile: Dockerfile
+    container_name: yalu-ms-inventory
+    restart: unless-stopped
+    ports:
+      - "8084:8084"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=yalu_db
+      - DB_USER=yalu_user
+      - DB_PASSWORD=yalu_pass_2026
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - yalu-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/api/inventory/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+networks:
+  yalu-network:
+
+volumes:
+  postgres_data:

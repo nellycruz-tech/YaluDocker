@@ -1,0 +1,264 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<style>
+.ms-section{background:var(--color-base-100);border-radius:8px;padding:20px;margin-bottom:24px;border:1px solid var(--color-base-200)}
+.dark .ms-section{background:var(--color-base-800);border-color:var(--color-base-700)}
+.ms-title{font-size:16px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;color:var(--color-font-important-light)}
+.dark .ms-title{color:var(--color-font-important-dark)}
+.ms-badge{font-size:11px;padding:2px 8px;border-radius:12px;background:#dcfce7;color:#166534;font-weight:600}
+.dark .ms-badge{background:#14532d;color:#86efac}
+.ms-badge.err{background:#fee2e2;color:#991b1b}
+.dark .ms-badge.err{background:#7f1d1d;color:#fca5a5}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--color-base-200);padding:8px 12px;text-align:left;font-weight:600;border-bottom:2px solid var(--color-base-300);color:var(--color-font-default-light)}
+.dark th{background:var(--color-base-700);border-color:var(--color-base-600);color:var(--color-font-default-dark)}
+td{padding:8px 12px;border-bottom:1px solid var(--color-base-200);color:var(--color-font-default-light)}
+.dark td{border-color:var(--color-base-700);color:var(--color-font-default-dark)}
+tr:hover td{background:var(--color-base-200)}
+.dark tr:hover td{background:var(--color-base-700)}
+.btn{padding:6px 14px;border-radius:6px;border:none;cursor:pointer;font-size:12px;font-weight:600}
+.btn-primary{background:var(--color-primary-600);color:#fff}
+.btn-primary:hover{background:var(--color-primary-700)}
+.btn-danger{background:#dc2626;color:#fff}
+.btn-secondary{background:var(--color-base-500);color:#fff}
+input,select{padding:6px 10px;border:1px solid var(--color-base-300);border-radius:6px;font-size:13px;background:var(--color-base-50);color:var(--color-font-default-light)}
+.dark input,.dark select{background:var(--color-base-900);border-color:var(--color-base-600);color:var(--color-font-default-dark)}
+.form-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:11px;font-weight:600;color:var(--color-font-subtle-light)}
+.dark .form-group label{color:var(--color-font-subtle-dark)}
+.msg{padding:10px 14px;border-radius:6px;margin-top:10px;font-size:13px}
+.msg.ok{background:#dcfce7;color:#166534}
+.dark .msg.ok{background:#14532d;color:#86efac}
+.msg.err{background:#fee2e2;color:#991b1b}
+.dark .msg.err{background:#7f1d1d;color:#fca5a5}
+.tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:2px solid var(--color-base-300)}
+.dark .tabs{border-color:var(--color-base-600)}
+.tab{padding:8px 16px;cursor:pointer;font-size:13px;font-weight:600;color:var(--color-font-subtle-light);border-bottom:2px solid transparent;margin-bottom:-2px}
+.dark .tab{color:var(--color-font-subtle-dark)}
+.tab.active{color:var(--color-primary-600);border-bottom-color:var(--color-primary-600)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+</style>
+
+<h1 style="margin-bottom:20px">🔧 Panel de Microservicios Spring Boot</h1>
+
+<div class="ms-section">
+  <div class="ms-title">📦 ms-inventory <span class="ms-badge" id="inv-status">cargando...</span></div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('inv','lista',this)">Lista</div>
+    <div class="tab" onclick="switchTab('inv','lowstock',this)">Stock bajo</div>
+    <div class="tab" onclick="switchTab('inv','nuevo',this)">Nuevo</div>
+  </div>
+  <div id="inv-lista" class="tab-content active">
+    <table><thead><tr><th>ID Prod.</th><th>Nombre</th><th>Stock</th><th>Mín.</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <tbody id="inv-tbody"><tr><td colspan="6">Cargando...</td></tr></tbody></table>
+  </div>
+  <div id="inv-lowstock" class="tab-content">
+    <table><thead><tr><th>ID Prod.</th><th>Nombre</th><th>Stock</th><th>Mín.</th></tr></thead>
+    <tbody id="inv-low-tbody"><tr><td colspan="4">Cargando...</td></tr></tbody></table>
+  </div>
+  <div id="inv-nuevo" class="tab-content">
+    <div class="form-row">
+      <div class="form-group"><label>ID Producto</label><input type="number" id="inv-pid" placeholder="1"/></div>
+      <div class="form-group"><label>Nombre</label><input type="text" id="inv-name" placeholder="Cuaderno A4" style="width:160px"/></div>
+      <div class="form-group"><label>Stock</label><input type="number" id="inv-stock" placeholder="50"/></div>
+      <div class="form-group"><label>Stock mín.</label><input type="number" id="inv-min" placeholder="5"/></div>
+      <button class="btn btn-primary" onclick="crearInventario()">Crear</button>
+    </div>
+    <div id="inv-msg"></div>
+  </div>
+</div>
+
+<div class="ms-section">
+  <div class="ms-title">🧾 ms-billing <span class="ms-badge" id="bill-status">cargando...</span></div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('bill','lista',this)">Comprobantes</div>
+    <div class="tab" onclick="switchTab('bill','buscar',this)">Buscar</div>
+    <div class="tab" onclick="switchTab('bill','emitir',this)">Emitir</div>
+  </div>
+  <div id="bill-lista" class="tab-content active">
+    <table><thead><tr><th>N° Comprobante</th><th>Tipo</th><th>Pedido</th><th>Cliente</th><th>Total</th><th>Estado</th><th>Fecha</th></tr></thead>
+    <tbody id="bill-tbody"><tr><td colspan="7">Cargando...</td></tr></tbody></table>
+  </div>
+  <div id="bill-buscar" class="tab-content">
+    <div class="form-row">
+      <div class="form-group"><label>N° Pedido</label><input type="text" id="bill-search" placeholder="YAL-000001" style="width:200px"/></div>
+      <button class="btn btn-secondary" onclick="buscarComprobante()">Buscar</button>
+    </div>
+    <div id="bill-result"></div>
+  </div>
+  <div id="bill-emitir" class="tab-content">
+    <div class="form-row">
+      <div class="form-group"><label>N° Pedido</label><input type="text" id="b-pedido" style="width:130px"/></div>
+      <div class="form-group"><label>Tipo</label><select id="b-tipo"><option value="boleta">Boleta</option><option value="factura">Factura</option></select></div>
+      <div class="form-group"><label>Cliente</label><input type="text" id="b-nombre" style="width:150px"/></div>
+      <div class="form-group"><label>DNI</label><input type="text" id="b-dni" style="width:90px"/></div>
+      <div class="form-group"><label>Email</label><input type="email" id="b-email" style="width:150px"/></div>
+      <div class="form-group"><label>Total S/.</label><input type="number" id="b-total" step="0.01" style="width:80px"/></div>
+      <button class="btn btn-primary" onclick="emitirComprobante()">Emitir</button>
+    </div>
+    <div id="bill-msg"></div>
+  </div>
+</div>
+
+<div class="ms-section">
+  <div class="ms-title">🚚 ms-order-tracking <span class="ms-badge" id="track-status">cargando...</span></div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('track','buscar',this)">Buscar pedido</div>
+    <div class="tab" onclick="switchTab('track','actualizar',this)">Actualizar estado</div>
+  </div>
+  <div id="track-buscar" class="tab-content active">
+    <div class="form-row">
+      <div class="form-group"><label>Order ID</label><input type="number" id="track-id" placeholder="1"/></div>
+      <button class="btn btn-secondary" onclick="buscarTracking()">Ver historial</button>
+    </div>
+    <div id="track-result"></div>
+  </div>
+  <div id="track-actualizar" class="tab-content">
+    <div class="form-row">
+      <div class="form-group"><label>Order ID</label><input type="number" id="track-upd-id"/></div>
+      <div class="form-group"><label>User ID</label><input type="number" id="track-upd-uid"/></div>
+      <div class="form-group"><label>Estado</label>
+        <select id="track-upd-status">
+          <option value="PENDING">PENDING</option>
+          <option value="CONFIRMED">CONFIRMED</option>
+          <option value="PROCESSING">PROCESSING</option>
+          <option value="SHIPPED">SHIPPED</option>
+          <option value="DELIVERED">DELIVERED</option>
+          <option value="CANCELLED">CANCELLED</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Descripción</label><input type="text" id="track-upd-desc" style="width:200px"/></div>
+      <button class="btn btn-primary" onclick="actualizarTracking()">Actualizar</button>
+    </div>
+    <div id="track-msg"></div>
+  </div>
+</div>
+
+<script>
+const MS_INV = '/api/ms/inventory';
+const MS_BILL = '/api/ms/billing';
+const MS_TRACK = '/api/ms/orders';
+
+function switchTab(prefix, name, el) {
+  document.querySelectorAll('[id^="'+prefix+'-"]').forEach(e => e.classList.remove('active'));
+  el.closest('.ms-section').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(prefix+'-'+name).classList.add('active');
+  el.classList.add('active');
+}
+
+function showMsg(id, text, ok) {
+  const el = document.getElementById(id);
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+  el.textContent = text;
+  setTimeout(() => { el.className=''; el.textContent=''; }, 5000);
+}
+
+async function loadInventory() {
+  try {
+    const r = await fetch(MS_INV); const data = await r.json();
+    document.getElementById('inv-status').textContent = 'online';
+    document.getElementById('inv-status').className = 'ms-badge';
+    document.getElementById('inv-tbody').innerHTML = data.length === 0
+      ? '<tr><td colspan="6">Sin registros</td></tr>'
+      : data.map(i => `<tr><td>${i.productId}</td><td>${i.productName}</td>
+          <td style="color:${i.stock<=i.minStock?'#c62828':'#2e7d32'};font-weight:700">${i.stock}</td>
+          <td>${i.minStock}</td>
+          <td>${i.stock<=i.minStock?'<span style="color:#c62828">⚠ Bajo</span>':'<span style="color:#2e7d32">✓ OK</span>'}</td>
+          <td><button class="btn btn-danger" onclick="eliminarInventario(${i.id})">Eliminar</button></td></tr>`).join('');
+  } catch { document.getElementById('inv-status').textContent='offline'; document.getElementById('inv-status').className='ms-badge err'; }
+}
+
+async function loadLowStock() {
+  try {
+    const r = await fetch(MS_INV+'/low-stock'); const data = await r.json();
+    document.getElementById('inv-low-tbody').innerHTML = data.length === 0
+      ? '<tr><td colspan="4">Sin items con stock bajo 🎉</td></tr>'
+      : data.map(i => `<tr><td>${i.productId}</td><td>${i.productName}</td><td style="color:#c62828;font-weight:700">${i.stock}</td><td>${i.minStock}</td></tr>`).join('');
+  } catch {}
+}
+
+async function crearInventario() {
+  const payload = { productId: parseInt(document.getElementById('inv-pid').value), productName: document.getElementById('inv-name').value, stock: parseInt(document.getElementById('inv-stock').value), minStock: parseInt(document.getElementById('inv-min').value) };
+  try {
+    const r = await fetch(MS_INV, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    const d = await r.json();
+    showMsg('inv-msg', r.ok ? '✅ Creado: '+d.productName : '❌ Error', r.ok);
+    if (r.ok) loadInventory();
+  } catch { showMsg('inv-msg', '❌ Error de conexión', false); }
+}
+
+async function eliminarInventario(id) {
+  if (!confirm('¿Eliminar?')) return;
+  await fetch(MS_INV+'/'+id, { method:'DELETE' });
+  loadInventory();
+}
+
+async function loadBilling() {
+  try {
+    const r = await fetch(MS_BILL+'/comprobantes'); const data = await r.json();
+    document.getElementById('bill-status').textContent = 'online';
+    document.getElementById('bill-status').className = 'ms-badge';
+    document.getElementById('bill-tbody').innerHTML = data.length === 0
+      ? '<tr><td colspan="7">Sin comprobantes</td></tr>'
+      : data.map(c => `<tr><td>${c.serie}-${String(c.correlativo).padStart(8,'0')}</td><td>${c.tipo}</td><td>${c.numeroPedido}</td><td>${c.clienteNombre}</td><td>S/. ${Number(c.total).toFixed(2)}</td><td>${c.estado}</td><td>${c.fechaEmision?new Date(c.fechaEmision).toLocaleDateString('es-PE'):'—'}</td></tr>`).join('');
+  } catch { document.getElementById('bill-status').textContent='offline'; document.getElementById('bill-status').className='ms-badge err'; }
+}
+
+async function buscarComprobante() {
+  const num = document.getElementById('bill-search').value.trim();
+  if (!num) return;
+  try {
+    const r = await fetch(MS_BILL+'/comprobante/'+num);
+    if (r.status === 404) { document.getElementById('bill-result').innerHTML='<p style="color:#c62828">No encontrado</p>'; return; }
+    const c = await r.json();
+    document.getElementById('bill-result').innerHTML = `<div class="msg ok"><strong>${c.tipo?.toUpperCase()}</strong> ${c.serie}-${String(c.correlativo).padStart(8,'0')}<br>Cliente: ${c.clienteNombre} — Total: S/. ${Number(c.total).toFixed(2)}<br>Estado: ${c.estado}</div>`;
+  } catch { document.getElementById('bill-result').innerHTML='<p style="color:#c62828">Error de conexión</p>'; }
+}
+
+async function emitirComprobante() {
+  const payload = { numeroPedido: document.getElementById('b-pedido').value, tipo: document.getElementById('b-tipo').value, clienteNombre: document.getElementById('b-nombre').value, clienteDni: document.getElementById('b-dni').value, clienteEmail: document.getElementById('b-email').value, total: parseFloat(document.getElementById('b-total').value), items: [] };
+  try {
+    const r = await fetch(MS_BILL+'/emitir', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    const d = await r.json();
+    showMsg('bill-msg', d.estado==='emitido' ? '✅ '+d.numeroComprobante+' emitido' : '❌ '+d.mensaje, d.estado==='emitido');
+    if (d.estado==='emitido') loadBilling();
+  } catch { showMsg('bill-msg', '❌ Error de conexión', false); }
+}
+
+async function loadTracking() {
+  try {
+    const r = await fetch(MS_TRACK+'/health');
+    const txt = await r.text();
+    document.getElementById('track-status').textContent = txt.includes('OK') ? 'online' : 'offline';
+    document.getElementById('track-status').className = txt.includes('OK') ? 'ms-badge' : 'ms-badge err';
+  } catch { document.getElementById('track-status').textContent='offline'; document.getElementById('track-status').className='ms-badge err'; }
+}
+
+async function buscarTracking() {
+  const id = document.getElementById('track-id').value;
+  if (!id) return;
+  try {
+    const r = await fetch(MS_TRACK+'/history/'+id);
+    const data = await r.json();
+    document.getElementById('track-result').innerHTML = data.length === 0
+      ? '<p style="color:#666;margin-top:10px">Sin historial</p>'
+      : '<table style="margin-top:10px"><thead><tr><th>Estado</th><th>Descripción</th><th>Fecha</th></tr></thead><tbody>'
+        + data.map(t=>`<tr><td><strong>${t.status}</strong></td><td>${t.description||'—'}</td><td>${t.updatedAt?new Date(t.updatedAt).toLocaleString('es-PE'):'—'}</td></tr>`).join('')
+        + '</tbody></table>';
+  } catch { document.getElementById('track-result').innerHTML='<p style="color:#c62828">Error de conexión</p>'; }
+}
+
+async function actualizarTracking() {
+  const payload = { orderId: parseInt(document.getElementById('track-upd-id').value), userId: parseInt(document.getElementById('track-upd-uid').value), status: document.getElementById('track-upd-status').value, description: document.getElementById('track-upd-desc').value };
+  try {
+    const r = await fetch(MS_TRACK+'/status', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    const d = await r.json();
+    showMsg('track-msg', r.ok ? '✅ Estado actualizado: '+d.status : '❌ Error', r.ok);
+  } catch { showMsg('track-msg', '❌ Error de conexión', false); }
+}
+
+loadInventory(); loadLowStock(); loadBilling(); loadTracking();
+</script>
+{% endblock %}

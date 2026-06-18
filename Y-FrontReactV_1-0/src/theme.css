@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Fondos */
+    --bg-page: #f9fafb;           /* gray-50 */
+    --bg-card: #ffffff;           /* white */
+    --bg-input: #ffffff;
+    --bg-hover: #f3f4f6;          /* gray-100 */
+    --bg-badge: #f3f4f6;
+    
+    /* Texto */
+    --text-primary: #1f2937;      /* gray-800 */
+    --text-secondary: #6b7280;    /* gray-500 */
+    --text-muted: #9ca3af;        /* gray-400 */
+    
+    /* Bordes */
+    --border-color: #e5e7eb;      /* gray-200 */
+    --border-light: #f3f4f6;      /* gray-100 */
+    
+    /* Acento (rosa) — se mantiene casi igual */
+    --accent: #e11d48;            /* rose-600 */
+    --accent-light: #fff1f2;      /* rose-50 */
+    --accent-hover: #be123c;      /* rose-700 */
+  }
+
+  .dark {
+    /* Fondos oscuros */
+    --bg-page: #0f0f0f;           /* casi negro */
+    --bg-card: #1a1a1a;           /* gris muy oscuro */
+    --bg-input: #262626;
+    --bg-hover: #262626;
+    --bg-badge: #262626;
+    
+    /* Texto claro */
+    --text-primary: #f3f4f6;      /* gray-100 */
+    --text-secondary: #9ca3af;     /* gray-400 */
+    --text-muted: #6b7280;         /* gray-500 */
+    
+    /* Bordes oscuros */
+    --border-color: #333333;
+    --border-light: #1a1a1a;
+    
+    /* Acento rosa más suave en oscuro */
+    --accent: #fb7185;             /* rose-400 */
+    --accent-light: #331015;       /* rosa muy oscuro */
+    --accent-hover: #f43f5e;       /* rose-500 */
+  }
+
+  body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+}
